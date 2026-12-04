@@ -29,8 +29,8 @@ class PageLink(NamedTuple):
 
 @type_check_only
 class HtmlContext(TypedDict):
-    previous_url: str
-    next_url: str
+    previous_url: str | None
+    next_url: str | None
 
 @type_check_only
 class HtmlContextWithPageLinks(HtmlContext):
