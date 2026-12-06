@@ -27,6 +27,7 @@ class DefaultsSettings(TypedDict, total=False):
     DEFAULT_CONTENT_NEGOTIATION_CLASS: str
     DEFAULT_METADATA_CLASS: str
     DEFAULT_VERSIONING_CLASS: str | None
+    DEFAULT_MISSING_DATA: Any
     DEFAULT_PAGINATION_CLASS: str | None
     DEFAULT_FILTER_BACKENDS: Sequence[str]
     DEFAULT_SCHEMA_CLASS: str
@@ -97,6 +98,7 @@ class _Settings(APISettings):
     DEFAULT_CONTENT_NEGOTIATION_CLASS: type[BaseContentNegotiation]
     DEFAULT_METADATA_CLASS: type[BaseMetadata] | None
     DEFAULT_VERSIONING_CLASS: type[BaseVersioning] | None
+    DEFAULT_MISSING_DATA: Any
     DEFAULT_PAGINATION_CLASS: type[BasePagination] | None
     DEFAULT_FILTER_BACKENDS: Sequence[type[BaseFilterBackend | BaseFilterProtocol[Any]]]
     DEFAULT_SCHEMA_CLASS: type[ViewInspector]
