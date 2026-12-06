@@ -112,3 +112,8 @@ rest_framework.negotiation.DefaultContentNegotiation.settings
 # which returns a `ConnectionProxy` that transparently proxies to a `BaseCache`.
 # Typing it as `BaseCache` is the correct user-facing type.
 rest_framework.throttling.SimpleRateThrottle.cache
+
+# `SIGNATURE_KWARGS` is new in DRF master (commit 074a63a3, Python 3.14+
+# annotations fix) and not yet in the pinned runtime 3.18.3. Drop this entry
+# once the pin includes it.
+rest_framework.fields.SIGNATURE_KWARGS
