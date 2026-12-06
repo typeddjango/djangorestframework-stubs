@@ -19,7 +19,7 @@ def _reverse_ordering(ordering_tuple: Sequence[str]) -> tuple[str, ...]: ...
 class Cursor(NamedTuple):
     offset: int
     reverse: bool
-    position: int | None
+    position: str | None
 
 class PageLink(NamedTuple):
     url: str | None
