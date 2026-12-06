@@ -85,7 +85,7 @@ _DefaultInitial: TypeAlias = _VT | Callable[[], _VT] | _SupportsContextDefault[_
 
 class Field(Generic[_VT, _DT, _RP, _IN]):
     allow_null: bool
-    default: _VT | None
+    default: _VT | _Empty | None
     default_empty_html: Any  # Any: empty sentinel or field default value
     default_error_messages: ClassVar[dict[str, StrOrPromise]]
     default_validators: Sequence[Validator[_VT]]
@@ -150,7 +150,7 @@ class BooleanField(
         Any,
     ]
 ):
-    initial: bool
+    initial: bool | None
     TRUE_VALUES: set[str | bool | int]
     FALSE_VALUES: set[str | bool | int | float]
     NULL_VALUES: set[str | None]
@@ -324,8 +324,11 @@ class BigIntegerField(IntegerField):
         validators: Iterable[Validator[int]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
+    # `str` when `coerce_to_string` is enabled (per-instance or COERCE_BIGINT_TO_STRING).
+    @override
+    def to_representation(self, value: int) -> int | str: ...  # type: ignore[override]
 
-class FloatField(Field[float, float | int | str, str, Any]):
+class FloatField(Field[float, float | int | str, float, Any]):
     MAX_STRING_LENGTH: int
     max_value: float | None
     min_value: float | None
@@ -348,7 +351,7 @@ class FloatField(Field[float, float | int | str, str, Any]):
         allow_null: bool = False,
     ) -> None: ...
 
-class DecimalField(Field[Decimal, int | float | str | Decimal, str, Any]):
+class DecimalField(Field[Decimal, int | float | str | Decimal, str | Decimal, Any]):
     MAX_STRING_LENGTH: int
     max_digits: int | None
     decimal_places: int | None
@@ -465,7 +468,7 @@ class TimeField(Field[datetime.time, datetime.time | str, str, Any]):
     @override
     def to_internal_value(self, value: datetime.time | str) -> datetime.time: ...
 
-class DurationField(Field[datetime.timedelta, datetime.timedelta | str, str, Any]):
+class DurationField(Field[datetime.timedelta, datetime.timedelta | str, str | datetime.timedelta, Any]):
     format: str | None
     max_value: datetime.timedelta | None
     min_value: datetime.timedelta | None
@@ -491,7 +494,7 @@ class DurationField(Field[datetime.timedelta, datetime.timedelta | str, str, Any
     @override
     def to_internal_value(self, value: datetime.timedelta | str) -> datetime.timedelta: ...
 
-class ChoiceField(Field[str, str | int | tuple[str | int, str | int | tuple], str, Any]):
+class ChoiceField(Field[str | int, str | int | float, str | int, Any]):
     html_cutoff: int | None
     html_cutoff_text: StrOrPromise | None
     allow_blank: bool
@@ -523,15 +526,7 @@ class ChoiceField(Field[str, str | int | tuple[str | int, str | int | tuple], st
     def _set_choices(self, choices: Iterable[Any]) -> None: ...
     choices = property(_get_choices, _set_choices)
 
-class MultipleChoiceField(
-    ChoiceField,
-    Field[
-        str,
-        Sequence[str | int | tuple[str | int, str | int]],
-        Sequence[str | tuple[str | int, str | int]],
-        Any,
-    ],
-):
+class MultipleChoiceField(ChoiceField):
     allow_empty: bool
     def __init__(
         self,
@@ -540,8 +535,10 @@ class MultipleChoiceField(
         read_only: bool = False,
         write_only: bool = False,
         required: bool | None = None,
-        default: _DefaultInitial[set[str | int] | set[str] | set[int]] = ...,
-        initial: _DefaultInitial[set[StrOrPromise | int] | set[StrOrPromise] | set[int]] = ...,
+        default: _DefaultInitial[Sequence[str | int] | set[str | int] | set[str] | set[int]] = ...,
+        initial: _DefaultInitial[
+            Sequence[StrOrPromise | int] | set[StrOrPromise | int] | set[StrOrPromise] | set[int]
+        ] = ...,
         source: str | None = None,
         label: StrOrPromise | None = None,
         help_text: StrOrPromise | None = None,
@@ -554,6 +551,10 @@ class MultipleChoiceField(
         allow_blank: bool = False,
         allow_empty: bool = True,
     ) -> None: ...
+    @override
+    def to_internal_value(self, data: Iterable[str | int | float]) -> list[str | int]: ...  # type: ignore[override]
+    @override
+    def to_representation(self, value: Iterable[str | int]) -> list[str | int]: ...  # type: ignore[override]
 
 class FilePathField(ChoiceField):
     def __init__(
@@ -691,7 +692,14 @@ class HStoreField(DictField):
 
 _JSONValue: TypeAlias = Mapping[str, Any] | Sequence[Any] | bool | int | float | str | None
 
-class JSONField(Field[dict[str, Any] | list[dict[str, Any]], dict[str, Any] | list[dict[str, Any]], str, Any]):
+class JSONField(
+    Field[
+        dict[str, Any] | list[dict[str, Any]],
+        dict[str, Any] | list[dict[str, Any]] | str | bytes,
+        dict[str, Any] | list[dict[str, Any]] | bytes,
+        Any,
+    ]
+):
     binary: bool
     encoder: type[JSONEncoder] | None
     decoder: type[JSONDecoder] | None
