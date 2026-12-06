@@ -45,6 +45,7 @@ class DefaultsSettings(TypedDict, total=False):
     VIEW_DESCRIPTION_FUNCTION: str
     EXCEPTION_HANDLER: str | Callable[[Any, Any], Any]
     NON_FIELD_ERRORS_KEY: str
+    LIST_SERIALIZER_ERRORS_AS_DICT: bool
     TEST_REQUEST_RENDERER_CLASSES: Sequence[str]
     TEST_REQUEST_DEFAULT_FORMAT: str
     URL_FORMAT_OVERRIDE: str
@@ -56,10 +57,12 @@ class DefaultsSettings(TypedDict, total=False):
     DATETIME_INPUT_FORMATS: Sequence[str]
     TIME_FORMAT: str
     TIME_INPUT_FORMATS: Sequence[str]
+    DURATION_FORMAT: str | None
     UNICODE_JSON: bool
     COMPACT_JSON: bool
     STRICT_JSON: bool
     COERCE_DECIMAL_TO_STRING: bool
+    COERCE_BIGINT_TO_STRING: bool
     UPLOADED_FILES_USE_URL: bool
     HTML_SELECT_CUTOFF: int
     HTML_SELECT_CUTOFF_TEXT: str
