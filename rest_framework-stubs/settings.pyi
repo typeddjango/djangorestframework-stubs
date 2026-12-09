@@ -27,6 +27,7 @@ class DefaultsSettings(TypedDict, total=False):
     DEFAULT_CONTENT_NEGOTIATION_CLASS: str
     DEFAULT_METADATA_CLASS: str
     DEFAULT_VERSIONING_CLASS: str | None
+    DEFAULT_MISSING_DATA: Any
     DEFAULT_PAGINATION_CLASS: str | None
     DEFAULT_FILTER_BACKENDS: Sequence[str]
     DEFAULT_SCHEMA_CLASS: str
@@ -44,6 +45,7 @@ class DefaultsSettings(TypedDict, total=False):
     VIEW_DESCRIPTION_FUNCTION: str
     EXCEPTION_HANDLER: str | Callable[[Any, Any], Any]
     NON_FIELD_ERRORS_KEY: str
+    LIST_SERIALIZER_ERRORS_AS_DICT: bool
     TEST_REQUEST_RENDERER_CLASSES: Sequence[str]
     TEST_REQUEST_DEFAULT_FORMAT: str
     URL_FORMAT_OVERRIDE: str
@@ -55,10 +57,12 @@ class DefaultsSettings(TypedDict, total=False):
     DATETIME_INPUT_FORMATS: Sequence[str]
     TIME_FORMAT: str
     TIME_INPUT_FORMATS: Sequence[str]
+    DURATION_FORMAT: str | None
     UNICODE_JSON: bool
     COMPACT_JSON: bool
     STRICT_JSON: bool
     COERCE_DECIMAL_TO_STRING: bool
+    COERCE_BIGINT_TO_STRING: bool
     UPLOADED_FILES_USE_URL: bool
     HTML_SELECT_CUTOFF: int
     HTML_SELECT_CUTOFF_TEXT: str
@@ -97,6 +101,7 @@ class _Settings(APISettings):
     DEFAULT_CONTENT_NEGOTIATION_CLASS: type[BaseContentNegotiation]
     DEFAULT_METADATA_CLASS: type[BaseMetadata] | None
     DEFAULT_VERSIONING_CLASS: type[BaseVersioning] | None
+    DEFAULT_MISSING_DATA: Any
     DEFAULT_PAGINATION_CLASS: type[BasePagination] | None
     DEFAULT_FILTER_BACKENDS: Sequence[type[BaseFilterBackend | BaseFilterProtocol[Any]]]
     DEFAULT_SCHEMA_CLASS: type[ViewInspector]

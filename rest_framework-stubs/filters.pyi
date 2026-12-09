@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 _Model = TypeVar("_Model", bound=Model)
 _Row = TypeVar("_Row", default=_Model)
 
-def search_smart_split(search_terms: list[str]) -> list[str]: ...
+def search_smart_split(search_terms: str) -> list[str]: ...
 
 class BaseFilterBackend:
     def filter_queryset(
