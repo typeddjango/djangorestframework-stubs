@@ -3,6 +3,7 @@ from typing import Any, assert_type
 
 from rest_framework import serializers
 from rest_framework.fields import FloatField, JSONField
+from typing_extensions import override
 
 # case: field_get_attribute_returns_value_type
 field = serializers.CharField()
@@ -44,3 +45,16 @@ JSONField(initial=object())  # type: ignore[arg-type]  # pyright: ignore[reportA
 non_string_keys: Mapping[int, str] = {1: "value"}
 JSONField(default=non_string_keys)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
 JSONField(initial=non_string_keys)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+
+# case: field_to_internal_value_accepts_parsed_data
+# `run_validation()` passes the parsed request data through unchanged, so
+# fields are called with values other than their usual input type.
+assert_type(serializers.CharField().to_internal_value(1), str)
+assert_type(serializers.IntegerField().to_internal_value(None), int)
+assert_type(serializers.ListField().to_internal_value("a"), list[Any])
+
+
+class LowercaseCharField(serializers.CharField):
+    @override
+    def to_internal_value(self, data: object) -> str:
+        return super().to_internal_value(data).lower()
