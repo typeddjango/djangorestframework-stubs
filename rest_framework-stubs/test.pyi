@@ -99,7 +99,7 @@ class APIRequestFactory(DjangoRequestFactory):
     def options(  # type: ignore[override]
         self,
         path: StrOrPromise,
-        data: dict[str, str] | str | None = ...,
+        data: Any | None = ...,
         format: str | None = ...,
         content_type: Any | None = ...,
         **extra: Any,
@@ -175,7 +175,7 @@ class APIClient(APIRequestFactory, DjangoClient):
     def options(  # type: ignore[override]
         self,
         path: StrOrPromise,
-        data: dict[str, str] | str | None = ...,
+        data: Any | None = ...,
         format: str | None = ...,
         content_type: Any | None = ...,
         follow: bool = ...,
