@@ -30,7 +30,7 @@ class DefaultsSettings(TypedDict, total=False):
     DEFAULT_PAGINATION_CLASS: str | None
     DEFAULT_FILTER_BACKENDS: Sequence[str]
     DEFAULT_SCHEMA_CLASS: str
-    DEFAULT_THROTTLE_RATES: dict[str, float | int | None]
+    DEFAULT_THROTTLE_RATES: dict[str, str | None]
     NUM_PROXIES: int | None
     PAGE_SIZE: int | None
     SEARCH_PARAM: str
@@ -100,7 +100,7 @@ class _Settings(APISettings):
     DEFAULT_PAGINATION_CLASS: type[BasePagination] | None
     DEFAULT_FILTER_BACKENDS: Sequence[type[BaseFilterBackend | BaseFilterProtocol[Any]]]
     DEFAULT_SCHEMA_CLASS: type[ViewInspector]
-    DEFAULT_THROTTLE_RATES: dict[str, float | int | None]
+    DEFAULT_THROTTLE_RATES: dict[str, str | None]
     NUM_PROXIES: int | None
     PAGE_SIZE: int | None
     SEARCH_PARAM: str
