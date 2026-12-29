@@ -1,6 +1,6 @@
 from _typeshed import SupportsKeysAndGetItem
 from collections.abc import Iterable, Iterator, MutableMapping
-from typing import Any, Generic, TypeVar, overload
+from typing import Any, Generic, Self, TypeVar, overload
 
 from rest_framework.exceptions import ErrorDetail
 from rest_framework.fields import Field
@@ -72,7 +72,7 @@ class BoundField:
     errors: list[ErrorDetail]
     def __init__(self, field: Field, value: Any, errors: list[ErrorDetail], prefix: str = ...) -> None: ...
     def __getattr__(self, attr_name: str) -> Any: ...
-    def as_form_field(self) -> BoundField: ...
+    def as_form_field(self) -> Self: ...
 
 class JSONBoundField(BoundField): ...
 
