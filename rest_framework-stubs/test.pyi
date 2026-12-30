@@ -12,7 +12,6 @@ from django.test.client import Client as DjangoClient
 from django.test.client import ClientHandler
 from django.test.client import RequestFactory as DjangoRequestFactory
 from django_stubs_ext import StrOrPromise
-from rest_framework.authtoken.models import Token
 from rest_framework.response import _MonkeyPatchedResponse
 from typing_extensions import override
 
@@ -23,7 +22,7 @@ _GetDataType: TypeAlias = (
 )
 
 def force_authenticate(
-    request: HttpRequest, user: AnonymousUser | AbstractBaseUser | None = ..., token: Token | None = ...
+    request: HttpRequest, user: AnonymousUser | AbstractBaseUser | None = ..., token: Any | None = ...
 ) -> None: ...
 
 class HeaderDict(urllib3._collections.HTTPHeaderDict):
@@ -123,7 +122,7 @@ class ForceAuthClientHandler(ClientHandler):
 class APIClient(APIRequestFactory, DjangoClient):
     def credentials(self, **kwargs: Any) -> None: ...
     def force_authenticate(
-        self, user: AnonymousUser | AbstractBaseUser | None = ..., token: Token | None = ...
+        self, user: AnonymousUser | AbstractBaseUser | None = ..., token: Any | None = ...
     ) -> None: ...
     @override
     def request(self, **kwargs: Any) -> _MonkeyPatchedResponse: ...  # type: ignore[override]
