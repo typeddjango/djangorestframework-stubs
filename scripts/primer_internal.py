@@ -203,7 +203,8 @@ def prepare_cookiecutter_django(install_args: list[str], python: str) -> None:
 
 def prepare_sentry(install_args: list[str], python: str) -> None:
     """Install Sentry's locked dependencies, then generate primer-config for SENTRY_CONF."""
-    install_locked_dependencies(install_args, Path("."))
+    # Use public PyPI instead of Sentry's unreliable screening mirror in primer.
+    install_locked_dependencies([*install_args, "--default-index", "https://pypi.org/simple"], Path("."))
     subprocess.run(
         [python, "-m", "sentry", "init", "--dev", "--no-clobber", "primer-config"],
         env={**os.environ, "PYTHONPATH": "src:."},
