@@ -203,7 +203,8 @@ def prepare_cookiecutter_django(install_args: list[str], python: str) -> None:
 
 def prepare_sentry(install_args: list[str], python: str) -> None:
     """Install Sentry's locked dependencies, then generate primer-config for SENTRY_CONF."""
-    install_locked_dependencies(install_args, Path("."))
+    # Limit concurrent requests to Sentry's package mirror.
+    install_locked_dependencies(["env", "UV_CONCURRENT_DOWNLOADS=1", *install_args], Path("."))
     subprocess.run(
         [python, "-m", "sentry", "init", "--dev", "--no-clobber", "primer-config"],
         env={**os.environ, "PYTHONPATH": "src:."},
