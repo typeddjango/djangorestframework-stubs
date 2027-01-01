@@ -38,15 +38,28 @@ jobs:
             const workflow = await github.rest.actions.getWorkflow({...repo, workflow_id: 'mypy_primer.yml'});
             if (workflow.data.id !== run.workflow_id) throw new Error('Unexpected producer workflow');
             let pr;
+            let testedMerge;
             async function current() {
-              const {data: latestPR} = await github.rest.pulls.get({...repo, pull_number: pr.number});
-              if (latestPR.state !== 'open' || latestPR.head.sha !== run.head_sha ||
-                  latestPR.merge_commit_sha !== pr.merge_commit_sha) return false;
               const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 ...repo, workflow_id: run.workflow_id, event: 'pull_request', head_sha: run.head_sha, per_page: 100,
               });
-              return !runs.some(other => other.run_number > run.run_number ||
-                (other.id === run.id && other.run_attempt > run.run_attempt));
+              if (runs.some(other => other.run_number > run.run_number ||
+                (other.id === run.id && other.run_attempt > run.run_attempt))) return false;
+
+              const {data: latestPR} = await github.rest.pulls.get({...repo, pull_number: pr.number});
+              if (latestPR.state !== 'open' || latestPR.head.sha !== run.head_sha) return false;
+              const ref = latestPR.merge_commit_sha;
+              if (ref) {
+                if (ref === testedMerge.sha) return true;
+                // GitHub can regenerate a merge commit without changing its parents or tree.
+                const {data: merge} = await github.rest.repos.getCommit({...repo, ref});
+                if (merge.parents.length === 2 &&
+                    merge.parents[0].sha === testedMerge.parents[0].sha &&
+                    merge.parents[1].sha === testedMerge.parents[1].sha &&
+                    merge.commit.tree.sha === testedMerge.commit.tree.sha) return true;
+              }
+              core.notice('The PR merge changed; ignoring stale results.');
+              return false;
             }
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
               ...repo, run_id: run.id, per_page: 100,
@@ -101,7 +114,6 @@ jobs:
                   return;
                 }
                 pr = data;
-                if (!await current()) return;
               }
               if (prNumber !== pr.number) throw new Error('Comparison artifacts refer to different PRs');
               const metadata = JSON.parse(files['metadata.json']);
@@ -110,16 +122,16 @@ jobs:
                   ![metadata.TESTED_MERGE, metadata.TESTED_BASE]
                     .every(sha => /^[0-9a-f]{40}$/.test(sha)))
                 throw new Error('Artifact metadata does not match trusted current PR/run metadata');
-              if (metadata.TESTED_MERGE !== pr.merge_commit_sha) {
-                core.notice('The PR merge changed; ignoring stale results.');
-                return;
+              if (!testedMerge) {
+                const {data} = await github.rest.repos.getCommit({...repo, ref: metadata.TESTED_MERGE});
+                testedMerge = data;
               }
-              const merge = await github.rest.repos.getCommit({...repo, ref: metadata.TESTED_MERGE});
-              // The current GitHub-generated merge is trusted; artifact base metadata is not.
-              if (merge.data.parents.length !== 2 || merge.data.parents[1].sha !== pr.head.sha)
-                throw new Error('Unexpected tested merge parents');
-              if (merge.data.parents[0].sha !== metadata.TESTED_BASE)
+              if (testedMerge.sha !== metadata.TESTED_MERGE ||
+                  testedMerge.parents.length !== 2 || testedMerge.parents[1].sha !== pr.head.sha)
+                throw new Error('Unexpected tested merge or parents');
+              if (testedMerge.parents[0].sha !== metadata.TESTED_BASE)
                 throw new Error('Unexpected tested merge base');
+              if (sections.length === 0 && !await current()) return;
               const exitCode = files['exit-code.txt'].trim();
               if (!['0', '1'].includes(exitCode)) throw new Error('Artifact is not a successful comparison');
               // ANSI and Markdown are untrusted diagnostic data, not comment markup.
@@ -129,7 +141,7 @@ jobs:
             }
             const marker = '<!-- drf-mypy-primer -->';
             const link = `https://github.com/${repo.owner}/${repo.repo}/actions/runs/${run.id}`;
-            const header = `${marker}\n## mypy_primer\n\nCompared DRF stubs and plugin at ${pr.merge_commit_sha} with its target-branch parent. Differences are advisory.\n\n`;
+            const header = `${marker}\n## mypy_primer\n\nCompared DRF stubs and plugin at [${testedMerge.sha}](https://github.com/${repo.owner}/${repo.repo}/commit/${testedMerge.sha}) with its target-branch parent. Differences are advisory.\n\n`;
             const footer = `\n\n[Full comparison and diagnostic artifacts](${link})`;
             const MAX_CHARACTERS = 50000
             const MAX_CHARACTERS_PER_PROJECT = MAX_CHARACTERS / 3
