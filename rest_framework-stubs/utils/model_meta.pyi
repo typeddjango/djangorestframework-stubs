@@ -8,7 +8,7 @@ class RelationInfo(NamedTuple):
     model_field: RelatedField | None
     related_model: type[Model]
     to_many: bool
-    to_field: str
+    to_field: str | None
     has_through_model: bool
     reverse: bool
 
