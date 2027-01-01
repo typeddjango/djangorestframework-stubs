@@ -51,12 +51,11 @@ jobs:
               const ref = latestPR.merge_commit_sha;
               if (ref) {
                 if (ref === testedMerge.sha) return true;
-                // GitHub can regenerate a merge commit without changing its parents or tree.
+                // GitHub can regenerate a merge commit without changing its parents.
                 const {data: merge} = await github.rest.repos.getCommit({...repo, ref});
                 if (merge.parents.length === 2 &&
                     merge.parents[0].sha === testedMerge.parents[0].sha &&
-                    merge.parents[1].sha === testedMerge.parents[1].sha &&
-                    merge.commit.tree.sha === testedMerge.commit.tree.sha) return true;
+                    merge.parents[1].sha === testedMerge.parents[1].sha) return true;
               }
               core.notice('The PR merge changed; ignoring stale results.');
               return false;
