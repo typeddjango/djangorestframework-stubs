@@ -26,6 +26,8 @@ empty: Final = _Empty.sentinel
 
 class BuiltinSignatureError(Exception): ...
 
+SIGNATURE_KWARGS: dict[str, Any]
+
 def is_simple_callable(obj: Callable[..., Any]) -> bool: ...
 def get_attribute(instance: Any, attrs: list[str] | None) -> Any: ...
 def to_choices_dict(choices: Iterable[Any]) -> dict: ...
@@ -66,6 +68,7 @@ MISSING_ERROR_MESSAGE: str
 
 _IN = TypeVar("_IN")  # Instance Type
 _VT = TypeVar("_VT")  # Value Type
+_VT_co = TypeVar("_VT_co", covariant=True)
 _DT = TypeVar("_DT")  # Data Type
 _RP = TypeVar("_RP")  # Representation Type
 
@@ -73,11 +76,16 @@ _RP = TypeVar("_RP")  # Representation Type
 class SupportsToPython(Protocol):
     def to_python(self, value: Any) -> Any: ...
 
-_DefaultInitial: TypeAlias = _VT | Callable[[], _VT] | _Empty | None
+@type_check_only
+class _SupportsContextDefault(Protocol[_VT_co]):
+    requires_context: bool
+    def __call__(self, serializer_field: Field) -> _VT_co: ...
+
+_DefaultInitial: TypeAlias = _VT | Callable[[], _VT] | _SupportsContextDefault[_VT] | _Empty | None
 
 class Field(Generic[_VT, _DT, _RP, _IN]):
     allow_null: bool
-    default: _VT | None
+    default: _VT | _Empty | None
     default_empty_html: Any  # Any: empty sentinel or field default value
     default_error_messages: ClassVar[dict[str, StrOrPromise]]
     default_validators: Sequence[Validator[_VT]]
@@ -106,7 +114,7 @@ class Field(Generic[_VT, _DT, _RP, _IN]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[_VT]] | None = None,
+        validators: Iterable[Validator[_VT]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
     @classmethod
@@ -142,7 +150,7 @@ class BooleanField(
         Any,
     ]
 ):
-    initial: bool
+    initial: bool | None
     TRUE_VALUES: set[str | bool | int]
     FALSE_VALUES: set[str | bool | int | float]
     NULL_VALUES: set[str | None]
@@ -166,7 +174,7 @@ class CharField(Field[str, str, str, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[str]] | None = None,
+        validators: Iterable[Validator[str]] | None = None,
         allow_null: bool = False,
         allow_blank: bool = False,
         trim_whitespace: bool = True,
@@ -191,7 +199,7 @@ class RegexField(CharField):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[str]] | None = None,
+        validators: Iterable[Validator[str]] | None = None,
         allow_null: bool = False,
         allow_blank: bool = False,
         trim_whitespace: bool = True,
@@ -215,7 +223,7 @@ class SlugField(CharField):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[str]] | None = None,
+        validators: Iterable[Validator[str]] | None = None,
         allow_null: bool = False,
         allow_blank: bool = False,
         trim_whitespace: bool = True,
@@ -242,7 +250,7 @@ class UUIDField(Field[uuid.UUID, uuid.UUID | str | int, str, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[uuid.UUID]] | None = None,
+        validators: Iterable[Validator[uuid.UUID]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
 
@@ -263,7 +271,7 @@ class IPAddressField(CharField):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[str]] | None = None,
+        validators: Iterable[Validator[str]] | None = None,
         allow_null: bool = False,
         allow_blank: bool = False,
         trim_whitespace: bool = True,
@@ -291,7 +299,7 @@ class IntegerField(Field[int, float | int | str, int, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[int]] | None = None,
+        validators: Iterable[Validator[int]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
 
@@ -313,11 +321,14 @@ class BigIntegerField(IntegerField):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[int]] | None = None,
+        validators: Iterable[Validator[int]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
+    # `str` when `coerce_to_string` is enabled (per-instance or COERCE_BIGINT_TO_STRING).
+    @override
+    def to_representation(self, value: int) -> int | str: ...  # type: ignore[override]
 
-class FloatField(Field[float, float | int | str, str, Any]):
+class FloatField(Field[float, float | int | str, float, Any]):
     MAX_STRING_LENGTH: int
     max_value: float | None
     min_value: float | None
@@ -336,11 +347,11 @@ class FloatField(Field[float, float | int | str, str, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[float]] | None = None,
+        validators: Iterable[Validator[float]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
 
-class DecimalField(Field[Decimal, int | float | str | Decimal, str, Any]):
+class DecimalField(Field[Decimal, int | float | str | Decimal, str | Decimal, Any]):
     MAX_STRING_LENGTH: int
     max_digits: int | None
     decimal_places: int | None
@@ -372,7 +383,7 @@ class DecimalField(Field[Decimal, int | float | str | Decimal, str, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Decimal]] | None = None,
+        validators: Iterable[Validator[Decimal]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
     def validate_precision(self, value: Decimal) -> Decimal: ...
@@ -399,7 +410,7 @@ class DateTimeField(Field[datetime.datetime, datetime.datetime | str, str, Any])
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[datetime.datetime]] | None = None,
+        validators: Iterable[Validator[datetime.datetime]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
     def enforce_timezone(self, value: datetime.datetime) -> datetime.datetime: ...
@@ -426,7 +437,7 @@ class DateField(Field[datetime.date, datetime.date | str, str, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[datetime.date]] | None = None,
+        validators: Iterable[Validator[datetime.date]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
     @override
@@ -451,13 +462,13 @@ class TimeField(Field[datetime.time, datetime.time | str, str, Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[datetime.time]] | None = None,
+        validators: Iterable[Validator[datetime.time]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
     @override
     def to_internal_value(self, value: datetime.time | str) -> datetime.time: ...
 
-class DurationField(Field[datetime.timedelta, datetime.timedelta | str, str, Any]):
+class DurationField(Field[datetime.timedelta, datetime.timedelta | str, str | datetime.timedelta, Any]):
     format: str | None
     max_value: datetime.timedelta | None
     min_value: datetime.timedelta | None
@@ -477,13 +488,13 @@ class DurationField(Field[datetime.timedelta, datetime.timedelta | str, str, Any
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[datetime.timedelta]] | None = None,
+        validators: Iterable[Validator[datetime.timedelta]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
     @override
     def to_internal_value(self, value: datetime.timedelta | str) -> datetime.timedelta: ...
 
-class ChoiceField(Field[str, str | int | tuple[str | int, str | int | tuple], str, Any]):
+class ChoiceField(Field[str | int, str | int | float, str | int, Any]):
     html_cutoff: int | None
     html_cutoff_text: StrOrPromise | None
     allow_blank: bool
@@ -504,7 +515,7 @@ class ChoiceField(Field[str, str | int | tuple[str | int, str | int | tuple], st
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Any]] | None = None,
+        validators: Iterable[Validator[Any]] | None = None,
         allow_null: bool = False,
         html_cutoff: int = ...,
         html_cutoff_text: StrOrPromise = ...,
@@ -515,15 +526,7 @@ class ChoiceField(Field[str, str | int | tuple[str | int, str | int | tuple], st
     def _set_choices(self, choices: Iterable[Any]) -> None: ...
     choices = property(_get_choices, _set_choices)
 
-class MultipleChoiceField(
-    ChoiceField,
-    Field[
-        str,
-        Sequence[str | int | tuple[str | int, str | int]],
-        Sequence[str | tuple[str | int, str | int]],
-        Any,
-    ],
-):
+class MultipleChoiceField(ChoiceField):
     allow_empty: bool
     def __init__(
         self,
@@ -532,20 +535,26 @@ class MultipleChoiceField(
         read_only: bool = False,
         write_only: bool = False,
         required: bool | None = None,
-        default: _DefaultInitial[set[str | int] | set[str] | set[int]] = ...,
-        initial: _DefaultInitial[set[StrOrPromise | int] | set[StrOrPromise] | set[int]] = ...,
+        default: _DefaultInitial[Sequence[str | int] | set[str | int] | set[str] | set[int]] = ...,
+        initial: _DefaultInitial[
+            Sequence[StrOrPromise | int] | set[StrOrPromise | int] | set[StrOrPromise] | set[int]
+        ] = ...,
         source: str | None = None,
         label: StrOrPromise | None = None,
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Any]] | None = None,
+        validators: Iterable[Validator[Any]] | None = None,
         allow_null: bool = False,
         html_cutoff: int = ...,
         html_cutoff_text: StrOrPromise = ...,
         allow_blank: bool = False,
         allow_empty: bool = True,
     ) -> None: ...
+    @override
+    def to_internal_value(self, data: Iterable[str | int | float]) -> list[str | int]: ...  # type: ignore[override]
+    @override
+    def to_representation(self, value: Iterable[str | int]) -> list[str | int]: ...  # type: ignore[override]
 
 class FilePathField(ChoiceField):
     def __init__(
@@ -566,7 +575,7 @@ class FilePathField(ChoiceField):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Any]] | None = None,
+        validators: Iterable[Validator[Any]] | None = None,
         allow_null: bool = False,
         html_cutoff: int = ...,
         html_cutoff_text: StrOrPromise = ...,
@@ -590,7 +599,7 @@ class FileField(Field[File, File, str | None, Any]):  # this field can return No
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[File]] | None = None,
+        validators: Iterable[Validator[File]] | None = None,
         allow_null: bool = False,
         max_length: int | None = None,
         allow_empty_file: bool = False,
@@ -612,7 +621,7 @@ class ImageField(FileField):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[File]] | None = None,
+        validators: Iterable[Validator[File]] | None = None,
         allow_null: bool = False,
         max_length: int | None = None,
         allow_empty_file: bool = False,
@@ -643,7 +652,7 @@ class ListField(Field[list[Any], list[Any], list[Any], Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[list[Any]]] | None = None,
+        validators: Iterable[Validator[list[Any]]] | None = None,
         allow_null: bool = False,
         child: Field = ...,
         allow_empty: bool = True,
@@ -671,7 +680,7 @@ class DictField(Field[dict[Any, Any], dict[Any, Any], dict[Any, Any], Any]):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[dict[Any, Any]]] | None = None,
+        validators: Iterable[Validator[dict[Any, Any]]] | None = None,
         allow_null: bool = False,
         child: Field = ...,
         allow_empty: bool = True,
@@ -683,7 +692,14 @@ class HStoreField(DictField):
 
 _JSONValue: TypeAlias = Mapping[str, Any] | Sequence[Any] | bool | int | float | str | None
 
-class JSONField(Field[dict[str, Any] | list[dict[str, Any]], dict[str, Any] | list[dict[str, Any]], str, Any]):
+class JSONField(
+    Field[
+        dict[str, Any] | list[dict[str, Any]],
+        dict[str, Any] | list[dict[str, Any]] | str | bytes,
+        dict[str, Any] | list[dict[str, Any]] | bytes,
+        Any,
+    ]
+):
     binary: bool
     encoder: type[JSONEncoder] | None
     decoder: type[JSONDecoder] | None
@@ -700,7 +716,7 @@ class JSONField(Field[dict[str, Any] | list[dict[str, Any]], dict[str, Any] | li
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Any]] | None = None,
+        validators: Iterable[Validator[Any]] | None = None,
         allow_null: bool = False,
         binary: bool = False,
         encoder: type[JSONEncoder] | None = None,
@@ -726,7 +742,7 @@ class SerializerMethodField(Field):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Any]] | None = None,
+        validators: Iterable[Validator[Any]] | None = None,
         allow_null: bool = False,
     ) -> None: ...
 
@@ -747,7 +763,7 @@ class ModelField(Field):
         help_text: StrOrPromise | None = None,
         style: dict[str, Any] | None = None,
         error_messages: Mapping[str, StrOrPromise] | None = None,
-        validators: Sequence[Validator[Any]] | None = None,
+        validators: Iterable[Validator[Any]] | None = None,
         allow_null: bool = False,
         max_length: int | None = None,
     ) -> None: ...
